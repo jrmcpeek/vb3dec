@@ -1995,6 +1995,9 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 	case kw == "Beep":
 		s.emitStatement("Beep")
 
+	case kw == "Me":
+		s.push("Me")
+
 	case kw == "#":
 		s.push("#" + s.pop())
 
