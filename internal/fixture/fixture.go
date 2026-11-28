@@ -14,6 +14,9 @@ const (
 	FF        = "ff"        // Final Fantasy Extreme (VBGuard-protected)
 	Bascode   = "bascode"   // BasCode for Windows 1.2
 	Empire    = "empire"    // World Empire III
+	Blkrepl   = "blkrepl"   // BlockReplacer v2
+	QDialer   = "qdialer"   // QDialer v2.07
+	VuGrafix  = "vugrafix"  // VuGrafix v1.3
 	Synthetic = "synthetic" // Original distributable synthetic VB3 corpus
 )
 

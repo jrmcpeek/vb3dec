@@ -20,6 +20,9 @@ func TestExtractVerifiedRangesAllFixtures(t *testing.T) {
 		fixture.Path(t, fixture.FF, "FF.EXE"),
 		fixture.Path(t, fixture.Bascode, "BASCODE.EXE"),
 		fixture.Path(t, fixture.Empire, "EMPIRE.EXE"),
+		fixture.Path(t, fixture.Blkrepl, "BLKREPL.EXE"),
+		fixture.Path(t, fixture.QDialer, "QDIALER.EXE"),
+		fixture.Path(t, fixture.VuGrafix, "VUGRAFIX.EXE"),
 	}
 
 	for _, path := range targets {

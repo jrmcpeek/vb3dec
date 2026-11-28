@@ -12,6 +12,9 @@ test_input/
     names/   Control name mapping files for the -names option
   bascode/   BasCode for Windows 1.2 (unprotected; THREED.VBX, CMDIALOG.VBX)
   empire/    World Empire III (unprotected; THREED.VBX)
+  blkrepl/   BlockReplacer v2 (unprotected; CMDIALOG.VBX, THREED.VBX)
+  qdialer/   QDialer v2.07 (unprotected; CMDIALOG.VBX, CSFORM.VBX, GS.VBX, GSV.VBX)
+  vugrafix/  VuGrafix v1.3 (unprotected; CMDIALOG.VBX, IMVB3.VBX)
   synthetic/ Original distributable VB3 test projects (source + .EXE + *_VG.EXE)
   */_archive Original distribution archives the sample was extracted from
 ```
@@ -23,6 +26,9 @@ test_input/
 | `ff/` | *Final Fantasy Extreme* | `FF.EXE` | Primary sample discussed in the root README. Control and form names were stripped by VBGuard. The `names/` files list the generated names (`frm1`, `control1`, ...), one line per control ID, as a template for assigning readable names by hand. |
 | `bascode/` | BasCode for Windows 1.2 | `BASCODE.EXE` | Basic source code librarian. Keeps its form and control name tables; two code modules and six forms with nested 3D frames. |
 | `empire/` | World Empire III | `EMPIRE.EXE` | Strategy game. Keeps its name tables; a declaration-only code module, control arrays, Line controls and many pictures. The game's data files (`.BMP`, `.MID`, `.VBL`, ...) are kept as distributed. |
+| `blkrepl/` | BlockReplacer v2 | `BLKREPL.EXE` | Text block search/replace utility with `CMDIALOG.VBX` and `THREED.VBX`. |
+| `qdialer/` | QDialer v2.07 | `QDIALER.EXE` | Modem/BBS dialer utility with `CMDIALOG.VBX`, `CSFORM.VBX`, `GS.VBX`, and `GSV.VBX`. |
+| `vugrafix/` | VuGrafix v1.3 | `VUGRAFIX.EXE` | Image viewer/converter with `CMDIALOG.VBX` and `IMVB3.VBX`. |
 
 - **`ff/FF.DLL`** is the Final Fantasy Extreme companion library. It is copied into generated project output but is not required to parse the executable.
 - **`ff/MCI.VBX`** is the Microsoft Multimedia Control used by `FF.EXE`; its control model is read to decode `MMControl` properties and events.
@@ -44,6 +50,12 @@ test_input/
 | `empire/EMPIRE.EXE` | `314b2b991a8ca06acedd1bb7e58c6b7b730660c9195363d6f3df3604f6f9b512` |
 | `empire/THREED.VBX` | `dca653cc793c8581504b2b614e275da9782573882da6ede2d8a64c9840671e09` |
 | `empire/_archive/_9empwin.zip` | `40708faade452db5f57cc8ebb23f24e221ccbf655e059b2d6a82dc8f3104f4c5` |
+| `blkrepl/BLKREPL.EXE` | `26b7f24e264aa93ec0d2dbadf625e32cd689574c5d2b9caaf8a68cc00180951b` |
+| `blkrepl/_archive/BLKREPL2.ZIP` | `2f47890f45d5629797b8e71796b6d9c9213d77eed9fc809a155a5a7aa47327d9` |
+| `qdialer/QDIALER.EXE` | `6dffd034d5f5bfacf01de497b2eca10dbc861c8ece874d74910c841603f089bb` |
+| `qdialer/_archive/QDLR207.ZIP` | `95bb4e638877a109905a05ab378557d0f3e1a2216e3dea279fbad1a08e88cde4` |
+| `vugrafix/VUGRAFIX.EXE` | `7eae3628229d09529cd49f8131f8d1905a9e296112d7de810f9e938cb100fcd0` |
+| `vugrafix/_archive/VUGRAF13.ZIP` | `6a29024f9a78fbdd3b4c2536d18c4210294fd7261616885374474aee969da174` |
 
 ## Synthetic Fixtures (`synthetic/`)
 
