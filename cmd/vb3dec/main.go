@@ -24,6 +24,7 @@ func main() {
 	assetsFlag := flag.Bool("assets", true, "Extract standalone resource files (.ico, .bmp, .gif, etc.) from .FRX containers")
 	assetsDirFlag := flag.String("assets-dir", "", "Custom directory for standalone assets (default: <out>/assets)")
 	encodingFlag := flag.String("encoding", "windows-1252", "Encoding of the .FRM, .BAS and .MAK files: windows-1252 (for loading in VB3) or utf-8 (for viewing with modern tools only)")
+	exportRangesFlag := flag.String("export-ranges", "", "Export verified byte-offset intervals to a JSONL file instead of decompiling")
 
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Visual Basic 3 Decompiler (vb3dec)\n\n")
@@ -33,6 +34,18 @@ func main() {
 	}
 
 	flag.Parse()
+
+	if *exportRangesFlag != "" {
+		if flag.NArg() < 1 {
+			flag.Usage()
+			os.Exit(2)
+		}
+		if err := runExportRanges(*exportRangesFlag, flag.Args()); err != nil {
+			fmt.Fprintf(os.Stderr, "Error exporting ranges: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	if flag.NArg() < 1 || flag.NArg() > 2 {
 		flag.Usage()
