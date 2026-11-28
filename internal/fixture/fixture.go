@@ -11,9 +11,10 @@ import (
 
 // Sample directories under test_input.
 const (
-	FF      = "ff"      // Final Fantasy Extreme (VBGuard-protected)
-	Bascode = "bascode" // BasCode for Windows 1.2
-	Empire  = "empire"  // World Empire III
+	FF        = "ff"        // Final Fantasy Extreme (VBGuard-protected)
+	Bascode   = "bascode"   // BasCode for Windows 1.2
+	Empire    = "empire"    // World Empire III
+	Synthetic = "synthetic" // Original distributable synthetic VB3 corpus
 )
 
 // root returns the absolute path of the test_input directory.

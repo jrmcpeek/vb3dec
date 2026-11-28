@@ -12,6 +12,7 @@ test_input/
     names/   Control name mapping files for the -names option
   bascode/   BasCode for Windows 1.2 (unprotected; THREED.VBX, CMDIALOG.VBX)
   empire/    World Empire III (unprotected; THREED.VBX)
+  synthetic/ Original distributable VB3 test projects (source + .EXE + *_VG.EXE)
   */_archive Original distribution archives the sample was extracted from
 ```
 
@@ -44,11 +45,27 @@ test_input/
 | `empire/THREED.VBX` | `dca653cc793c8581504b2b614e275da9782573882da6ede2d8a64c9840671e09` |
 | `empire/_archive/_9empwin.zip` | `40708faade452db5f57cc8ebb23f24e221ccbf655e059b2d6a82dc8f3104f4c5` |
 
+## Synthetic Fixtures (`synthetic/`)
+
+Unlike the third-party shareware samples above, the projects under `test_input/synthetic/` are original Visual Basic 3.0 programs authored specifically for testing `vb3dec` and generating ground-truth binary layouts. Both their VB3 source files (`.MAK`, `.FRM`, `.FRX`, `.BAS`) and compiled binaries (`.EXE` plus VBGuard-simulated `*_VG.EXE` twins generated via `cmd/vbguard`) are versioned in this repository, with `.EXE` and `.FRX` binaries tracked via Git LFS (see [`.gitattributes`](../.gitattributes)).
+
+| Directory | Executables | Purpose / Features Exercised |
+| :--- | :--- | :--- |
+| `synthetic/smoketest/` | `SMOKETST.EXE`, `SMOKETST_VG.EXE` | Minimal 1-form, 1-module toolchain smoke test. |
+| `synthetic/syn_math/` | `SYN_MATH.EXE`, `SYN_MATH_VG.EXE` | Code-heavy numerical routines (Simpson integration, bisection, matrix ops, primes, recursion) across 3 `.BAS` modules. |
+| `synthetic/syn_algo/` | `SYN_ALGO.EXE`, `SYN_ALGO_VG.EXE` | Code-heavy algorithms (QuickSort, binary search, Dijkstra, 0/1 knapsack DP, edit distance) across 3 `.BAS` modules. |
+| `synthetic/syn_ui_a/` | `SYN_UI_A.EXE`, `SYN_UI_A_VG.EXE` | Resource-heavy multi-form UI with 24+ controls (`Menu`, `CheckBox`, `VScrollBar`, `DriveListBox`, `DirListBox`, `FileListBox`, `Shape`, `Timer`, `ComboBox`, `ListBox`, `Frame`). |
+| `synthetic/syn_ui_b/` | `SYN_UI_B.EXE`, `SYN_UI_B_VG.EXE` | Resource-heavy multi-form dashboard with multi-member control arrays (`lblField`, `txtField`, `chkFlag`, `optTier`). |
+| `synthetic/syn_strs/` | `SYN_STRS.EXE`, `SYN_STRS_VG.EXE` | Static-data-heavy `Select Case` string literal pools and multi-sentence text blocks. |
+| `synthetic/syn_asst/` | `SYN_ASST.EXE`, `SYN_ASST_VG.EXE` | Static-data-heavy `.FRX` containers embedding 1 `.ico` and 7 `.bmp` assets across `PictureBox` and `Image` controls. |
+| `synthetic/syn_game/` | `SYN_GAME.EXE`, `SYN_GAME_VG.EXE` | Balanced 3-form turn-based dungeon arena combining UI, `.FRX` icon/crest, combat logic, and globals. |
+| `synthetic/syn_util/` | `SYN_UTIL.EXE`, `SYN_UTIL_VG.EXE` | Balanced 3-form CSV/checksum analyzer, hex converter, and log viewer. |
+
 ## Obtaining fixtures
 
-The samples are third-party software (BasCode and World Empire III are shareware). The decompiler only reads them; do not execute them. Place files here only when you have the legal right to possess and use them. Appropriate sources may include your own archival copy, an authorized Visual Basic 3 or Windows distribution, or another source whose license permits the relevant use. The project does not redistribute the binaries as part of its source license, and each file may have separate copyright or redistribution terms.
+The third-party samples (`ff/`, `bascode/`, `empire/`) are third-party software (BasCode and World Empire III are shareware). The decompiler only reads them; do not execute them. Place files here only when you have the legal right to possess and use them. Appropriate sources may include your own archival copy, an authorized Visual Basic 3 or Windows distribution, or another source whose license permits the relevant use. The project does not redistribute those third-party binaries as part of its source license, and each file may have separate copyright or redistribution terms.
 
-The directory-level `.gitignore` is an allow list: only this README, the `.gitignore` itself and the `ff/names/` mappings can be committed, so locally supplied programs, data files and archives are not added by accident.
+The directory-level `.gitignore` is an allow list for third-party samples: only this README, the `.gitignore` itself, `ff/names/` mappings, and `synthetic/` (via its own `.gitignore`) are versioned, so locally supplied third-party programs, data files, and archives are not added by accident.
 
 ## Adding a sample
 

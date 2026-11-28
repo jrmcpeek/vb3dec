@@ -1,0 +1,4 @@
+test_input/synthetic/**/*.EXE filter=lfs diff=lfs merge=lfs -text
+test_input/synthetic/**/*.exe filter=lfs diff=lfs merge=lfs -text
+test_input/synthetic/**/*.FRX filter=lfs diff=lfs merge=lfs -text
+test_input/synthetic/**/*.frx filter=lfs diff=lfs merge=lfs -text

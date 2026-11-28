@@ -1,0 +1,10 @@
+MAIN.FRM
+PARSERS.BAS
+FORMATR.BAS
+CONVERTR.FRM
+LOGVIEW.FRM
+ProjWinSize=152,402,248,215
+ProjWinShow=1
+IconForm="frmUtil"
+Title="Text and Hex Utility"
+ExeName="SYN_UTIL.EXE"
