@@ -1,9 +1,12 @@
 package main
 
 import (
+	"path/filepath"
 	"testing"
 
 	"vb3dec/internal/fixture"
+	"vb3dec/pkg/frm"
+	"vb3dec/pkg/ne"
 )
 
 func TestExtractVerifiedRangesAllFixtures(t *testing.T) {
@@ -45,6 +48,30 @@ func TestExtractVerifiedRangesAllFixtures(t *testing.T) {
 		}
 		if !hasCode || !hasRes {
 			t.Errorf("%s: expected both code and resource ranges (hasCode=%v, hasRes=%v)", path, hasCode, hasRes)
+		}
+
+		f, err := ne.Open(path)
+		if err != nil {
+			t.Fatalf("ne.Open(%s): %v", path, err)
+		}
+		forms, _, err := frm.ExtractForms(f, frm.ExtractOptions{VBXDirs: []string{filepath.Dir(path)}})
+		if err != nil {
+			t.Fatalf("ExtractForms(%s): %v", path, err)
+		}
+		var expectedAssetBytes int
+		for _, ef := range forms {
+			for _, a := range ef.Assets {
+				expectedAssetBytes += len(a.Data)
+			}
+		}
+		var exportedFormAssetBytes int
+		for _, r := range ranges {
+			if r.Subtype == "bitmap_asset" || r.Subtype == "icon_asset" {
+				exportedFormAssetBytes += r.EndOffset - r.StartOffset
+			}
+		}
+		if exportedFormAssetBytes < expectedAssetBytes {
+			t.Errorf("%s: exported static asset bytes (%d) < extracted FRX asset bytes (%d)", path, exportedFormAssetBytes, expectedAssetBytes)
 		}
 	}
 }

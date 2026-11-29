@@ -272,25 +272,41 @@ func splitFormRanges(meta rangeMeta, raw []byte, start, end int, ef *frm.Extract
 	var assets []assetSpan
 	if ef != nil && len(ef.Assets) > 0 {
 		stream := raw[start:dataEnd]
-		searchPos := 0
+		overlapsExisting := func(s, e int) bool {
+			for _, ex := range assets {
+				if s < ex.end && e > ex.start {
+					return true
+				}
+			}
+			return false
+		}
 		for _, a := range ef.Assets {
 			if len(a.Data) == 0 {
 				continue
 			}
-			idx := bytes.Index(stream[searchPos:], a.Data)
-			if idx < 0 {
-				continue
+			off := 0
+			for off+len(a.Data) <= len(stream) {
+				idx := bytes.Index(stream[off:], a.Data)
+				if idx < 0 {
+					break
+				}
+				absStart := start + off + idx
+				absEnd := absStart + len(a.Data)
+				if !overlapsExisting(absStart, absEnd) {
+					subtype := "bitmap_asset"
+					lowerName := strings.ToLower(a.FileName)
+					if strings.HasSuffix(lowerName, ".ico") || strings.HasSuffix(lowerName, ".cur") {
+						subtype = "icon_asset"
+					}
+					assets = append(assets, assetSpan{start: absStart, end: absEnd, subtype: subtype})
+					break
+				}
+				off += idx + 1
 			}
-			absStart := start + searchPos + idx
-			absEnd := absStart + len(a.Data)
-			subtype := "bitmap_asset"
-			lowerName := strings.ToLower(a.FileName)
-			if strings.HasSuffix(lowerName, ".ico") || strings.HasSuffix(lowerName, ".cur") {
-				subtype = "icon_asset"
-			}
-			assets = append(assets, assetSpan{start: absStart, end: absEnd, subtype: subtype})
-			searchPos += idx + len(a.Data)
 		}
+		sort.Slice(assets, func(i, j int) bool {
+			return assets[i].start < assets[j].start
+		})
 	}
 
 	var out []ByteRange
