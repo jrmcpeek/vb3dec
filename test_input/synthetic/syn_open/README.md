@@ -22,9 +22,10 @@ that only the target flags vary.
    `C:\VB3TEST`).
 2. Open `VB3OPEN.MAK` in Visual Basic 3. If needed, select **Start Up From:
    frmMain** in Options / Project.
-3. Compile to `VB3OPEN.EXE`. If VB3 rejects a line, record the **exact
-   error text, line, and VB3 version**, and do not share the binary as
-   verified yet. We have not compiled it in VB3 ourselves.
+3. Compile to `VB3OPEN.EXE`. The contributor successfully compiled this
+   project using the original Visual Basic 3 environment on 2026-11-30.
+   If another VB3 installation rejects a line, record the **exact error
+   text, line, and VB3 version**.
 4. Optionally run the executable and choose **Run Open variants**. It creates
    only `VB3OPEN.TMP` in the current working directory if that name is free;
    it will refuse to overwrite an existing file and tries to remove its own
@@ -43,7 +44,9 @@ confirm the preferred license with the maintainer before adding it upstream.
 
 ## Compilation status
 
-The files have been structurally checked, but **not yet compiled by a real
-Visual Basic 3 compiler**. The syntax was cross-checked with Microsoft's
-published `Open` statement reference; VB3's exact acceptance remains the
-purpose of the user's next test.
+**Verified by the contributor on 2026-11-30:** compiled successfully with
+Visual Basic 3 and executed all 20 cases; the test UI reported OK for all
+cases and confirmed removal of the temporary file. This verifies the VB3
+source and its observed runtime behavior in that environment, **not** yet
+the accuracy of `vb3dec`'s recovered Access/Lock flags. No compiled EXE is
+included in this contribution.
