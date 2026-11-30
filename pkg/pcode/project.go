@@ -613,8 +613,8 @@ func resolveGlobalsAndFixups(data2 []byte, proj *Project) {
 				dimPos := wordIdx + 9
 				var dims []string
 				for d := 0; d < numDims && dimPos+2 <= len(buff); d++ {
-					cnt := buff[dimPos]
-					lBound := buff[dimPos+1]
+					cnt := int(buff[dimPos])
+					lBound := int(int16(buff[dimPos+1]))
 					uBound := cnt + lBound - 1
 					dimPos += 2
 					if lBound != 0 {
@@ -773,6 +773,7 @@ func resolveGlobalsAndFixups(data2 []byte, proj *Project) {
 	for _, m := range proj.Modules {
 		varRefCounts := make(map[uint16]int)
 		varTypes := make(map[uint16]string)
+		varIsArray := make(map[uint16]bool)
 		for _, p := range m.Procedures {
 			if !p.IsLocal || len(p.Bytecode) == 0 {
 				continue
@@ -809,7 +810,10 @@ func resolveGlobalsAndFixups(data2 []byte, proj *Project) {
 					}
 					if varSlot != 0 {
 						seenInProc[varSlot] = true
-						_, _, iToken2 := tbl.LookupControl(tok)
+						_, iToken1, iToken2 := tbl.LookupControl(tok)
+						if info.Keyword == "var()" || info.Keyword == "var()=" || iToken2 == ctlKindArray || iToken1 == ctlModeArrayHeader {
+							varIsArray[varSlot] = true
+						}
 						if iToken2 >= 1 && iToken2 <= 7 {
 							varTypes[varSlot] = DataTypes[uint16(iToken2)]
 						}
@@ -836,6 +840,12 @@ func resolveGlobalsAndFixups(data2 []byte, proj *Project) {
 							t = "Integer"
 						}
 						m.ModuleVars = append(m.ModuleVars, fmt.Sprintf("Dim %s%s As %s", name, bounds, t))
+					} else if varIsArray[off] {
+						t := varTypes[off]
+						if t == "" {
+							t = "Integer"
+						}
+						m.ModuleVars = append(m.ModuleVars, fmt.Sprintf("Dim %s() As %s", name, t))
 					} else {
 						t := varTypes[off]
 						if t == "" {
@@ -1082,9 +1092,9 @@ func parseModuleVarBounds(modBytes []byte, off uint16) (string, string) {
 		if p027E+1 >= len(words) {
 			break
 		}
-		count := words[p027E]
-		base := words[p027E+1]
-		upper := int(count) + int(base) - 1
+		count := int(words[p027E])
+		base := int(int16(words[p027E+1]))
+		upper := count + base - 1
 		dimStr := fmt.Sprintf("%d", upper)
 		if base != 0 {
 			dimStr = fmt.Sprintf("%d To %d", base, upper)
@@ -1122,10 +1132,16 @@ func resolveByValParameters(proj *Project) error {
 	procRecords := make(map[*Procedure]map[int]*paramCallRecord)
 
 	// paramModelVote collects the models of the objects passed for a
-	// parameter; mixed is set once a call site passes anything else.
+	// parameter; mixed is set once call sites disagree or pass a non-object.
+	// allControls stays true when every call site passes a control model.
 	type paramModelVote struct {
-		model *vbx.Model
-		mixed bool
+		model       *vbx.Model
+		mixed       bool
+		allControls bool
+		sawAny      bool
+	}
+	isControlModel := func(m *vbx.Model) bool {
+		return m != nil && m != vbx.BuiltinModels["Form"] && m != vbx.BuiltinModels["MDIForm"]
 	}
 	modelVotes := make(map[*Procedure]map[int]*paramModelVote)
 
@@ -1316,6 +1332,12 @@ func resolveByValParameters(proj *Project) error {
 								vote = &paramModelVote{}
 								modelVotes[targetProc][p] = vote
 							}
+							if !vote.sawAny {
+								vote.sawAny = true
+								vote.allControls = isControlModel(item.model)
+							} else if !isControlModel(item.model) {
+								vote.allControls = false
+							}
 							switch {
 							case item.model == nil:
 								vote.mixed = true
@@ -1343,19 +1365,74 @@ func resolveByValParameters(proj *Project) error {
 						stack[len(stack)-1].coerced = coercionTargets[token]
 					}
 
+				case kw == "Me":
+					var model *vbx.Model
+					var form *Module
+					if mod.IsForm {
+						model = mod.ControlModels["Me"]
+						if model == nil {
+							model = vbx.BuiltinModels["Form"]
+						}
+						form = mod
+					}
+					stack = append(stack, stackItem{model: model, form: form})
+
+				case kw == "pop.var()":
+					numArgs := 1
+					var propID uint16
+					if len(params) > 0 {
+						numArgs = int(params[0])
+					}
+					if len(params) > 1 {
+						propID = params[1]
+					}
+					var target stackItem
+					if len(stack) > 0 {
+						target = stack[len(stack)-1]
+						stack = stack[:len(stack)-1]
+					}
+					if numArgs > len(stack) {
+						numArgs = len(stack)
+					}
+					stack = stack[:len(stack)-numArgs]
+					var model *vbx.Model
+					if propID&0xC000 == 0x8000 {
+						fm := target.form
+						if fm == nil && mod.IsForm {
+							fm = mod
+						}
+						if fm != nil {
+							model = fm.ControlModels[fm.ControlByIndex[int(propID&0x3FFF)]]
+						}
+					}
+					stack = append(stack, stackItem{model: model})
+
 				case kw == "var" || kw == "pop.var":
 					// Track references to forms and to their controls
 					// (pop.var with a control index applied to a form).
 					var model *vbx.Model
 					var form *Module
-					if len(params) > 0 {
-						if kw == "var" {
-							if fm := formModules[mod.ControlMap[params[0]]]; fm != nil {
-								model, form = fm.ControlModels[fm.Name], fm
+					if kw == "pop.var" {
+						var target stackItem
+						if len(stack) > 0 {
+							target = stack[len(stack)-1]
+							stack = stack[:len(stack)-1]
+						}
+						if len(params) > 0 && params[0]&0xC000 == 0x8000 {
+							fm := target.form
+							if fm == nil && mod.IsForm {
+								fm = mod
 							}
-						} else if params[0]&0xC000 == 0x8000 && len(stack) > 0 && stack[len(stack)-1].form != nil {
-							fm := stack[len(stack)-1].form
-							model = fm.ControlModels[fm.ControlByIndex[int(params[0]&0x3FFF)]]
+							if fm != nil {
+								model = fm.ControlModels[fm.ControlByIndex[int(params[0]&0x3FFF)]]
+							}
+						}
+					} else if len(params) > 0 {
+						name := mod.ControlMap[params[0]]
+						if fm := formModules[name]; fm != nil {
+							model, form = fm.ControlModels[fm.Name], fm
+						} else if cm := mod.ControlModels[name]; cm != nil {
+							model = cm
 						}
 					}
 					var tName string
@@ -1445,6 +1522,8 @@ func resolveByValParameters(proj *Project) error {
 		for paramIdx, vote := range votes {
 			if vote.model != nil && !vote.mixed {
 				proc.ParamModels[paramIdx] = vote.model
+			} else if vote.allControls && proc.ParamTypes[paramIdx] == "" {
+				proc.ParamTypes[paramIdx] = "Control"
 			}
 		}
 	}

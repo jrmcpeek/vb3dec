@@ -15,7 +15,7 @@ Tokens without a handler are emitted as their bare keyword, and their operands c
 
 The console output ends the module table with the number of unhandled tokens and the most frequent ones, and each token is also logged to standard error as `[WARN] ... unhandled opcode`. None of the sample programs has any, and `TestSampleUnhandledOpcodeBudget` keeps it so. Known statements without a decoder, none of which the samples use:
 - `On Error GoTo 0`.
-- File I/O: `Write #`, `Seek`, `Lock`, `Unlock`, `Put` without a record number, and `Open` with an `Access` or `Lock` clause.
+- File I/O: `Write #`, `Lock`, `Unlock`, and `Open` with an `Access` or `Lock` clause.
 - Graphics methods: `Line` other than a filled box (`BF`), `PSet`, and `Scale (x1, y1)-(x2, y2)`.
 - Run-time library functions called through the `fin` token other than `LoadPicture`. The token's first operand identifies the function.
 

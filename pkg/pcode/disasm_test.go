@@ -11,6 +11,7 @@ import (
 	"vb3dec/pkg/frm"
 	"vb3dec/pkg/ne"
 	"vb3dec/pkg/pcode"
+	"vb3dec/pkg/vbx"
 )
 
 func getTestProject(t *testing.T) (*ne.File, *pcode.Project) {
@@ -2353,6 +2354,197 @@ func TestProcedureEndTokensSyntheticRegression(t *testing.T) {
 		}
 		if endCount != 1 {
 			t.Errorf("Pattern [token55 -> newline -> token57 -> EOS] expected exactly 1 'End', got %d:\n%s", endCount, code)
+		}
+	}
+}
+
+func findPTokenForTest(t *testing.T, tbl *pcode.OpcodeTable, tokenID uint16) uint16 {
+	t.Helper()
+	for pt := 0; pt < 0x10000; pt++ {
+		info, _ := tbl.Lookup(uint16(pt))
+		if info != nil && info.TokenID == tokenID {
+			return uint16(pt)
+		}
+	}
+	t.Fatalf("no pToken found for TokenID %d", tokenID)
+	return 0
+}
+
+func TestMultiConditionSelectCase(t *testing.T) {
+	tbl := pcode.GetOpcodeTable()
+
+	tokVar := findPTokenForTest(t, tbl, 11)        // var
+	tokSelect := findPTokenForTest(t, tbl, 86)     // Select Case
+	tokConstInt := findPTokenForTest(t, tbl, 229)  // c%
+	tokCaseSingle := findPTokenForTest(t, tbl, 38) // Case (single)
+	tokCaseRange := findPTokenForTest(t, tbl, 39)  // Case (range)
+	tokCaseElse := findPTokenForTest(t, tbl, 37)   // Case Else
+	tokEndSelect := findPTokenForTest(t, tbl, 58)  // End Select
+	tokBeep := findPTokenForTest(t, tbl, 287)      // Beep
+	tokColon := findPTokenForTest(t, tbl, 6)       // : 
+	tokNL := findPTokenForTest(t, tbl, 0)          // nl
+	tokEOS := findPTokenForTest(t, tbl, 9)         // eos
+
+	var bc []byte
+	appendU16 := func(vals ...uint16) {
+		for _, v := range vals {
+			bc = append(bc, byte(v), byte(v>>8))
+		}
+	}
+
+	// Select Case p0020
+	appendU16(tokVar, 0x0020, tokSelect, 0, tokNL)
+
+	// Case 2 To 7, 21, 32 To 41
+	//     Beep
+	appendU16(tokConstInt, 2, tokConstInt, 7, tokCaseRange)
+	appendU16(tokConstInt, 21, tokCaseSingle)
+	appendU16(tokConstInt, 32, tokConstInt, 41, tokCaseRange)
+	appendU16(tokNL)
+	appendU16(tokBeep, tokNL)
+
+	// Case 100, 200: Beep
+	appendU16(tokConstInt, 100, tokCaseSingle)
+	appendU16(tokConstInt, 200, tokCaseSingle)
+	appendU16(tokColon, tokBeep, tokNL)
+
+	// Separate empty Case followed by another Case (separated by nl)
+	appendU16(tokConstInt, 50, tokCaseSingle, tokNL)
+	appendU16(tokConstInt, 51, tokCaseSingle, tokNL)
+	appendU16(tokBeep, tokNL)
+
+	// Case Else / End Select
+	appendU16(tokCaseElse, tokNL)
+	appendU16(tokEndSelect, tokNL, tokEOS)
+
+	proc := &pcode.Procedure{Name: "subMultiCase", IsLocal: true, Bytecode: bc}
+	d := pcode.NewDisassembler(nil)
+	code, err := d.DisassembleProcedure(proc)
+	if err != nil {
+		t.Fatalf("DisassembleProcedure failed: %v", err)
+	}
+
+	wants := []string{
+		"    Select Case p0020\n",
+		"        Case 2 To 7, 21, 32 To 41\n            Beep\n",
+		"        Case 100, 200: Beep\n",
+		"        Case 50\n        Case 51\n            Beep\n",
+		"        Case Else\n",
+		"    End Select\n",
+	}
+	for _, want := range wants {
+		if !strings.Contains(code, want) {
+			t.Errorf("expected output to contain %q, got:\n%s", want, code)
+		}
+	}
+}
+
+func TestControlArrayPropertyResolution(t *testing.T) {
+	tbl := pcode.GetOpcodeTable()
+
+	tokConstInt := findPTokenForTest(t, tbl, 229)  // c%
+	tokMe := findPTokenForTest(t, tbl, 327)        // Me
+	tokPopVarArr := findPTokenForTest(t, tbl, 19)  // pop.var()
+	tokPopVarEq := findPTokenForTest(t, tbl, 18)   // pop.var=
+	tokNL := findPTokenForTest(t, tbl, 0)          // nl
+	tokEOS := findPTokenForTest(t, tbl, 9)         // eos
+
+	var bc []byte
+	appendU16 := func(vals ...uint16) {
+		for _, v := range vals {
+			bc = append(bc, byte(v), byte(v>>8))
+		}
+	}
+
+	// Check1(0).Enabled = 0 (0xC009 on CheckBox)
+	appendU16(tokConstInt, 0, tokConstInt, 0, tokMe, tokPopVarArr, 1, 0x8001, tokPopVarEq, 0xC009, tokNL)
+	// Label1(1).Enabled = 0 (0xC009 on Label)
+	appendU16(tokConstInt, 0, tokConstInt, 1, tokMe, tokPopVarArr, 1, 0x8002, tokPopVarEq, 0xC009, tokNL)
+	// Text1(2).Enabled = 0 (0xC008 on TextBox)
+	appendU16(tokConstInt, 0, tokConstInt, 2, tokMe, tokPopVarArr, 1, 0x8003, tokPopVarEq, 0xC008, tokNL)
+	// Text1(2).Visible = 0 (0xC009 on TextBox)
+	appendU16(tokConstInt, 0, tokConstInt, 2, tokMe, tokPopVarArr, 1, 0x8003, tokPopVarEq, 0xC009, tokNL)
+	// Combo1(3).Enabled = 0 (0xC008 on ComboBox)
+	appendU16(tokConstInt, 0, tokConstInt, 3, tokMe, tokPopVarArr, 1, 0x8004, tokPopVarEq, 0xC008, tokNL, tokEOS)
+
+	proc := &pcode.Procedure{Name: "subControlArrays", IsLocal: true, ModuleIndex: 1, Bytecode: bc}
+	mod := &pcode.Module{
+		Index:  1,
+		Name:   "Form1",
+		IsForm: true,
+		ControlByIndex: map[int]string{
+			1: "Check1",
+			2: "Label1",
+			3: "Text1",
+			4: "Combo1",
+		},
+		ControlModels: map[string]*vbx.Model{
+			"Me":     vbx.BuiltinModels["Form"],
+			"Form1":  vbx.BuiltinModels["Form"],
+			"Check1": vbx.BuiltinModels["Check"],
+			"Label1": vbx.BuiltinModels["Label"],
+			"Text1":  vbx.BuiltinModels["Text"],
+			"Combo1": vbx.BuiltinModels["Combo"],
+		},
+		Procedures: []*pcode.Procedure{proc},
+	}
+	proj := &pcode.Project{Modules: []*pcode.Module{mod}}
+
+	d := pcode.NewDisassembler(proj)
+	code, err := d.DisassembleProcedure(proc)
+	if err != nil {
+		t.Fatalf("DisassembleProcedure failed: %v", err)
+	}
+
+	wants := []string{
+		"Check1(0).Enabled = 0",
+		"Label1(1).Enabled = 0",
+		"Text1(2).Enabled = 0",
+		"Text1(2).Visible = 0",
+		"Combo1(3).Enabled = 0",
+	}
+	for _, want := range wants {
+		if !strings.Contains(code, want) {
+			t.Errorf("expected %q in output, got:\n%s", want, code)
+		}
+	}
+}
+
+func TestBinaryFileIOPutAndSeek(t *testing.T) {
+	tbl := pcode.GetOpcodeTable()
+
+	tokConstInt := findPTokenForTest(t, tbl, 229) // c%
+	tokHash := findPTokenForTest(t, tbl, 105)     // #
+	tokVar := findPTokenForTest(t, tbl, 11)       // var
+	tokPutNoRec := findPTokenForTest(t, tbl, 148) // Put #file, , var
+	tokSeek := findPTokenForTest(t, tbl, 156)     // Seek #file, pos
+	tokNL := findPTokenForTest(t, tbl, 0)         // nl
+	tokEOS := findPTokenForTest(t, tbl, 9)        // eos
+
+	var bc []byte
+	appendU16 := func(vals ...uint16) {
+		for _, v := range vals {
+			bc = append(bc, byte(v), byte(v>>8))
+		}
+	}
+
+	// Seek #1, 64
+	appendU16(tokConstInt, 1, tokHash, tokConstInt, 64, tokSeek, tokNL)
+	// Put #1, , p0020
+	appendU16(tokConstInt, 1, tokHash, tokVar, 0x0020, tokPutNoRec, 0, tokNL, tokEOS)
+
+	proc := &pcode.Procedure{Name: "subBinaryIO", IsLocal: true, Bytecode: bc}
+	d := pcode.NewDisassembler(nil)
+	code, err := d.DisassembleProcedure(proc)
+	if err != nil {
+		t.Fatalf("DisassembleProcedure failed: %v", err)
+	}
+	if strings.Contains(code, pcode.UnhandledMarker) {
+		t.Errorf("unexpected unhandled opcode warning:\n%s", code)
+	}
+	for _, want := range []string{"Seek #1, 64", "Put #1, , p0020"} {
+		if !strings.Contains(code, want) {
+			t.Errorf("expected %q in output, got:\n%s", want, code)
 		}
 	}
 }
