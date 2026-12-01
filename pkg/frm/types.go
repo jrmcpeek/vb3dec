@@ -27,6 +27,7 @@ const (
 	CtrlFileListBox   = "FileListBox"
 	CtrlMenu          = "Menu"
 	CtrlMDIForm       = "MDIForm"
+	CtrlShape         = "Shape"
 	CtrlLine          = "Line"
 	CtrlImage         = "Image"
 )
@@ -52,6 +53,7 @@ var builtinModelNames = map[byte]string{
 	0x12: "File",
 	0x13: "Menu",
 	0x14: "MDIForm",
+	0x16: "Shape",
 	0x17: "Line",
 	0x18: "Image",
 }
@@ -102,6 +104,8 @@ func BuiltinControlTypeName(typeID byte) string {
 		return CtrlMenu
 	case 0x14:
 		return CtrlMDIForm
+	case 0x16:
+		return CtrlShape
 	case 0x17:
 		return CtrlLine
 	case 0x18:

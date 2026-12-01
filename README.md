@@ -90,7 +90,14 @@ go build -o vb3dec.exe ./cmd/vb3dec
 go test ./...
 ```
 
-Most tests read the sample programs in [`test_input/`](test_input/README.md), which are supplied locally and not versioned.
+Fixture-based tests read sample programs from [`test_input/`](test_input/README.md). Original synthetic VB3 fixtures live in `test_input/synthetic/` (with compiled `.EXE` and `.FRX` files tracked via Git LFS), while third-party shareware samples (`ff/`, `bascode/`, `empire/`) are supplied locally and not versioned.
+
+### Companion Tools
+
+In addition to `cmd/vb3dec`, the repository includes developer utilities under `cmd/`:
+- **`cmd/vbguard`**: Simulates VBGuard protection on compiled VB3 `.EXE` files by stripping form filenames from `RT_RCDATA` ID 1 and zeroing odd `RT_RCDATA` name-table resources (`go run ./cmd/vbguard <input.exe>`).
+- **`cmd/scout`**: Prints an NE file's segment table and searches for case-insensitive keywords.
+- **`cmd/vbrunprops`**: Regenerates `pkg/vbx/vbrun_tables.go` from `VBRUN300.DLL`.
 
 ---
 

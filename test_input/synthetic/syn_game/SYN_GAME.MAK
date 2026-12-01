@@ -1,0 +1,10 @@
+TITLE.FRM
+GAMELOG.BAS
+COMBAT.BAS
+ARENA.FRM
+INVENT.FRM
+ProjWinSize=152,402,248,215
+ProjWinShow=1
+IconForm="frmTitle"
+Title="Dungeon Arena"
+ExeName="SYN_GAME.EXE"

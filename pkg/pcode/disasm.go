@@ -464,6 +464,7 @@ type procDisasmState struct {
 	printDepth       int                      // Stack depth of the Print target; its items are above it
 	printItems       string                   // Items and separators of the in-flight Print statement
 	caseIndentStack  []bool                   // Tracks indentation inside Case blocks for nested Select Case
+	pendingCases     []string                 // Case expressions accumulated on the current Case line
 	arrayVars        map[uint16]bool          // offset -> true if variable is an array (e.g. ReDim'd)
 	pendingAsType    string                   // In-flight "As <Type>" clause for ReDim
 	pendingLet       bool                     // In-flight "Let" keyword for the next assignment
@@ -538,7 +539,7 @@ func (s *procDisasmState) paramModel(name string) *vbx.Model {
 // objectTypeName returns the declared type of a parameter that receives a
 // form or control with the given model.
 func objectTypeName(m *vbx.Model) string {
-	if m == vbx.BuiltinModels["Form"] {
+	if m == vbx.BuiltinModels["Form"] || m == vbx.BuiltinModels["MDIForm"] {
 		return "Form"
 	}
 	return "Control"
@@ -698,10 +699,26 @@ func (s *procDisasmState) emitLine(line string) {
 	s.lines = append(s.lines, pad+line)
 }
 
+func (s *procDisasmState) flushPendingCase() {
+	if len(s.pendingCases) == 0 {
+		return
+	}
+	if len(s.caseIndentStack) > 0 && s.caseIndentStack[len(s.caseIndentStack)-1] {
+		s.indent--
+	}
+	s.emitLine(fmt.Sprintf("Case %s", strings.Join(s.pendingCases, ", ")))
+	s.indent++
+	if len(s.caseIndentStack) > 0 {
+		s.caseIndentStack[len(s.caseIndentStack)-1] = true
+	}
+	s.pendingCases = nil
+}
+
 func (s *procDisasmState) emitStatement(stmt string) {
 	if stmt == "" {
 		return
 	}
+	s.flushPendingCase()
 	if s.pendingLet {
 		stmt = "Let " + stmt
 		s.pendingLet = false
@@ -1192,6 +1209,7 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 	switch {
 	case info.Case == 5 || kw == "nl" || info.Case == 4 || kw == "eos":
 		// End of the line, or of the procedure.
+		s.flushPendingCase()
 		s.lastSingleLineIf = false
 		s.pendingLet = false
 		s.joinLine = false
@@ -1217,6 +1235,7 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 
 	case kw == ": " || kw == ":":
 		// Statement separator: the next statement continues this line.
+		s.flushPendingCase()
 		s.flushStatement()
 		s.printing = false
 		s.joinLine = len(s.lines) > 0
@@ -1930,14 +1949,7 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 		} else {
 			caseExpr = s.pop()
 		}
-		if len(s.caseIndentStack) > 0 && s.caseIndentStack[len(s.caseIndentStack)-1] {
-			s.indent--
-		}
-		s.emitLine(fmt.Sprintf("Case %s", caseExpr))
-		s.indent++
-		if len(s.caseIndentStack) > 0 {
-			s.caseIndentStack[len(s.caseIndentStack)-1] = true
-		}
+		s.pendingCases = append(s.pendingCases, caseExpr)
 
 	case info.TokenID >= 40 && info.TokenID <= 45:
 		arg := s.pop()
@@ -1945,6 +1957,7 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 		s.push(fmt.Sprintf("%s %s", op, arg))
 
 	case strings.TrimSpace(kw) == "Case Else":
+		s.flushPendingCase()
 		if len(s.caseIndentStack) > 0 && s.caseIndentStack[len(s.caseIndentStack)-1] {
 			s.indent--
 		}
@@ -1955,6 +1968,7 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 		}
 
 	case strings.TrimSpace(kw) == "End Select":
+		s.flushPendingCase()
 		if len(s.caseIndentStack) > 0 {
 			wasIndented := s.caseIndentStack[len(s.caseIndentStack)-1]
 			s.caseIndentStack = s.caseIndentStack[:len(s.caseIndentStack)-1]
@@ -1996,16 +2010,19 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 	case kw == "Beep":
 		s.emitStatement("Beep")
 
+	case kw == "Me":
+		s.push("Me")
+
 	case kw == "#":
 		s.push("#" + s.pop())
 
-	case kw == "Open " && len(params) == 1 && fileModes[params[0]] != "":
+	case kw == "Open " && len(params) == 1 && formatOpenFlags(params[0]) != "":
 		recLen := ""
 		if info.TokenID == 143 { // With a "Len =" clause
 			recLen = s.pop()
 		}
 		fileNum := s.pop()
-		stmt := fmt.Sprintf("Open %s For %s As %s", s.pop(), fileModes[params[0]], fileNum)
+		stmt := fmt.Sprintf("Open %s %s As %s", s.pop(), formatOpenFlags(params[0]), fileNum)
 		if recLen != "" {
 			stmt += " Len = " + recLen
 		}
@@ -2024,10 +2041,10 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 		record := s.pop()
 		s.emitStatement(fmt.Sprintf("%s %s, %s, %s", kw, s.pop(), record, variable))
 
-	case info.TokenID == 128:
-		// Get #file, , variable
+	case info.TokenID == 128 || info.TokenID == 148:
+		// Get/Put #file, , variable
 		variable := s.pop()
-		s.emitStatement(fmt.Sprintf("Get %s, , %s", s.pop(), variable))
+		s.emitStatement(fmt.Sprintf("%s %s, , %s", kw, s.pop(), variable))
 
 	case info.TokenID == 103:
 		// Starts "Input #file, ..." or "Line Input #file, ...".
@@ -2328,13 +2345,57 @@ var runtimeFunctions = map[uint16]string{
 	0x8043: "LoadPicture",
 }
 
-// fileModes names the file modes of Open statements by their operand.
+// fileModes names the file mode values in the low byte (0x00FF) of an Open
+// statement's operand.
 var fileModes = map[uint16]string{
-	1:  "Input",
-	2:  "Output",
-	4:  "Random",
-	8:  "Append",
-	32: "Binary",
+	0x0001: "Input",
+	0x0002: "Output",
+	0x0004: "Random",
+	0x0008: "Append",
+	0x0020: "Binary",
+}
+
+// fileAccessModes names the Access clause values in bits 8..11 (0x0F00) of an
+// Open statement's operand.
+var fileAccessModes = map[uint16]string{
+	0x0100: "Access Read",
+	0x0200: "Access Write",
+	0x0300: "Access Read Write",
+}
+
+// fileLockModes names the Lock/Shared clause values in bits 12..15 (0xF000) of
+// an Open statement's operand.
+var fileLockModes = map[uint16]string{
+	0x1000: "Lock Read Write",
+	0x2000: "Lock Write",
+	0x3000: "Lock Read",
+	0x4000: "Shared",
+}
+
+// formatOpenFlags formats the mode, optional Access, and optional Lock clauses
+// encoded in the 16-bit operand of an Open statement (tokens 142 and 143).
+// Returns "" if any bitfield holds an unrecognized value.
+func formatOpenFlags(flags uint16) string {
+	mode := fileModes[flags&0x00FF]
+	if mode == "" {
+		return ""
+	}
+	out := "For " + mode
+	if accessBits := flags & 0x0F00; accessBits != 0 {
+		access := fileAccessModes[accessBits]
+		if access == "" {
+			return ""
+		}
+		out += " " + access
+	}
+	if lockBits := flags & 0xF000; lockBits != 0 {
+		lock := fileLockModes[lockBits]
+		if lock == "" {
+			return ""
+		}
+		out += " " + lock
+	}
+	return out
 }
 
 // onErrorResumeNext is the operand of "On Error Resume Next"; other
@@ -2357,6 +2418,7 @@ var simpleStatements = map[string]bool{
 	"MkDir":    true,
 	"Reset":    true,
 	"RmDir":    true,
+	"Seek":     true,
 	"SetAttr":  true,
 }
 
@@ -2436,6 +2498,8 @@ func (s *procDisasmState) renderProcedure() string {
 			if !isEvent {
 				if m := s.proc.ParamModels[paramIdx]; m != nil && (tName == "" || tName == "Variant") {
 					tName = objectTypeName(m)
+				} else if pt := s.proc.ParamTypes[paramIdx]; (pt == "Control" || pt == "Form") && (tName == "" || tName == "Variant") {
+					tName = pt
 				}
 				if tName == "" {
 					tName = "Variant"

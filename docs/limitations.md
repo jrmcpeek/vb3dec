@@ -15,7 +15,7 @@ Tokens without a handler are emitted as their bare keyword, and their operands c
 
 The console output ends the module table with the number of unhandled tokens and the most frequent ones, and each token is also logged to standard error as `[WARN] ... unhandled opcode`. None of the sample programs has any, and `TestSampleUnhandledOpcodeBudget` keeps it so. Known statements without a decoder, none of which the samples use:
 - `On Error GoTo 0`.
-- File I/O: `Write #`, `Seek`, `Lock`, `Unlock`, `Put` without a record number, and `Open` with an `Access` or `Lock` clause.
+- File I/O: `Write #`, `Lock`, and `Unlock`.
 - Graphics methods: `Line` other than a filled box (`BF`), `PSet`, and `Scale (x1, y1)-(x2, y2)`.
 - Run-time library functions called through the `fin` token other than `LoadPicture`. The token's first operand identifies the function.
 
@@ -26,8 +26,8 @@ Handlers belong in `decodeInstruction` in `pkg/pcode/disasm.go`.
 ### 1.2 User-Defined Types (`Type ... End Type`)
 Compiled code accesses the members of a record by offset. `vb3dec` emits them as placeholder properties (for example `m0024(l002A).Prop_0080` in `EMPIRE.EXE`) and declares record variables with a placeholder type (`Dim m0024 As Integer`). Recovering the `Type` definitions requires reconstructing each record's layout from the member offsets and sizes the code uses.
 
-### 1.3 `Shape` and `Data` Controls
-A control record identifies its type with a one-byte type ID. The IDs of `Shape` and `Data` are unknown because no sample program uses them, so these controls are emitted as `UnknownControl_0xNN` without properties, with a warning. Their models are already in `pkg/vbx/vbrun_tables.go`; with a sample, their type IDs can be added to `builtinModelNames` in `pkg/frm/types.go`. The `Data` control also has database properties whose data types the decoder cannot size yet.
+### 1.3 `Data` Control
+A control record identifies its type with a one-byte type ID. The ID of `Data` is unknown because no sample program uses it, so it is emitted as `UnknownControl_0xNN` without properties, with a warning. Its model is already in `pkg/vbx/vbrun_tables.go`; with a sample, its type ID can be added to `builtinModelNames` in `pkg/frm/types.go`. The `Data` control also has database properties whose data types the decoder cannot size yet.
 
 ### 1.4 Untested Controls and Statements
 These are decoded like any other control, but no sample program uses them: menus (`Begin Menu` blocks), `CheckBox`, `VScrollBar`, `DirListBox`, and `DriveListBox`, as well as string properties longer than 255 characters. MDI forms are decoded as ordinary forms.
