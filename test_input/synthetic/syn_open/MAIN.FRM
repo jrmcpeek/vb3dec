@@ -54,7 +54,7 @@ Sub cmdRun_Click ()
     createdFile = -1
     Close #fileNo
 
-    For variantNo = 1 To 20
+    For variantNo = 1 To 25
         errorCode = TryOpenVariant(testFile, variantNo)
         outputText = CStr(variantNo) & ": " & OpenVariantName(variantNo)
         If errorCode = 0 Then

@@ -1,6 +1,7 @@
 Option Explicit
 
-' All OPEN statements use Binary to isolate the Access/Lock flags.
+' Cases 1-20 use Binary to isolate the Access/Lock flags;
+' cases 21-25 cover other file modes, omitted For, and Len =.
 ' Each case is referenced from the UI, making it part of the compiled P-code.
 
 Function TryOpenVariant (ByVal fileName As String, ByVal variantNo As Integer) As Integer
@@ -50,6 +51,16 @@ Function TryOpenVariant (ByVal fileName As String, ByVal variantNo As Integer) A
             Open fileName For Binary Lock Read Write As #handle
         Case 20
             Open fileName For Binary As #handle
+        Case 21
+            Open fileName For Random Access Read Write Lock Read Write As #handle Len = 64
+        Case 22
+            Open fileName For Input Access Read Shared As #handle Len = 512
+        Case 23
+            Open fileName For Output Lock Write As #handle
+        Case 24
+            Open fileName For Append Access Write Lock Read Write As #handle
+        Case 25
+            Open fileName As #handle
         Case Else
             TryOpenVariant = 5
             Exit Function
@@ -107,6 +118,16 @@ Function OpenVariantName (ByVal variantNo As Integer) As String
             OpenVariantName = "Lock Read Write only"
         Case 20
             OpenVariantName = "No access or lock clause"
+        Case 21
+            OpenVariantName = "Random / Access Read Write / Lock Read Write / Len = 64"
+        Case 22
+            OpenVariantName = "Input / Access Read / Shared / Len = 512"
+        Case 23
+            OpenVariantName = "Output / Lock Write"
+        Case 24
+            OpenVariantName = "Append / Access Write / Lock Read Write"
+        Case 25
+            OpenVariantName = "Default mode (omitted For)"
         Case Else
             OpenVariantName = "Unknown variant"
     End Select
