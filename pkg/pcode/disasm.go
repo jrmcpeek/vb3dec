@@ -2015,13 +2015,13 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 	case kw == "#":
 		s.push("#" + s.pop())
 
-	case kw == "Open " && len(params) == 1 && fileModes[params[0]] != "":
+	case kw == "Open " && len(params) == 1 && formatOpenFlags(params[0]) != "":
 		recLen := ""
 		if info.TokenID == 143 { // With a "Len =" clause
 			recLen = s.pop()
 		}
 		fileNum := s.pop()
-		stmt := fmt.Sprintf("Open %s For %s As %s", s.pop(), fileModes[params[0]], fileNum)
+		stmt := fmt.Sprintf("Open %s %s As %s", s.pop(), formatOpenFlags(params[0]), fileNum)
 		if recLen != "" {
 			stmt += " Len = " + recLen
 		}
@@ -2299,13 +2299,57 @@ var runtimeFunctions = map[uint16]string{
 	0x8043: "LoadPicture",
 }
 
-// fileModes names the file modes of Open statements by their operand.
+// fileModes names the file mode values in the low byte (0x00FF) of an Open
+// statement's operand.
 var fileModes = map[uint16]string{
-	1:  "Input",
-	2:  "Output",
-	4:  "Random",
-	8:  "Append",
-	32: "Binary",
+	0x0001: "Input",
+	0x0002: "Output",
+	0x0004: "Random",
+	0x0008: "Append",
+	0x0020: "Binary",
+}
+
+// fileAccessModes names the Access clause values in bits 8..11 (0x0F00) of an
+// Open statement's operand.
+var fileAccessModes = map[uint16]string{
+	0x0100: "Access Read",
+	0x0200: "Access Write",
+	0x0300: "Access Read Write",
+}
+
+// fileLockModes names the Lock/Shared clause values in bits 12..15 (0xF000) of
+// an Open statement's operand.
+var fileLockModes = map[uint16]string{
+	0x1000: "Lock Read Write",
+	0x2000: "Lock Write",
+	0x3000: "Lock Read",
+	0x4000: "Shared",
+}
+
+// formatOpenFlags formats the mode, optional Access, and optional Lock clauses
+// encoded in the 16-bit operand of an Open statement (tokens 142 and 143).
+// Returns "" if any bitfield holds an unrecognized value.
+func formatOpenFlags(flags uint16) string {
+	mode := fileModes[flags&0x00FF]
+	if mode == "" {
+		return ""
+	}
+	out := "For " + mode
+	if accessBits := flags & 0x0F00; accessBits != 0 {
+		access := fileAccessModes[accessBits]
+		if access == "" {
+			return ""
+		}
+		out += " " + access
+	}
+	if lockBits := flags & 0xF000; lockBits != 0 {
+		lock := fileLockModes[lockBits]
+		if lock == "" {
+			return ""
+		}
+		out += " " + lock
+	}
+	return out
 }
 
 // onErrorResumeNext is the operand of "On Error Resume Next"; other

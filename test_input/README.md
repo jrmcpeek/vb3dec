@@ -72,6 +72,7 @@ Unlike the third-party shareware samples above, the projects under `test_input/s
 | `synthetic/syn_asst/` | `SYN_ASST.EXE`, `SYN_ASST_VG.EXE` | Static-data-heavy `.FRX` containers embedding 1 `.ico` and 7 `.bmp` assets across `PictureBox` and `Image` controls. |
 | `synthetic/syn_game/` | `SYN_GAME.EXE`, `SYN_GAME_VG.EXE` | Balanced 3-form turn-based dungeon arena combining UI, `.FRX` icon/crest, combat logic, and globals. |
 | `synthetic/syn_util/` | `SYN_UTIL.EXE`, `SYN_UTIL_VG.EXE` | Balanced 3-form CSV/checksum analyzer, hex converter, and log viewer. |
+| `synthetic/syn_open/` | `SYN_OPEN.EXE`, `SYN_OPEN_VG.EXE` | 25 `Open` statement variants covering `Access` (`Read`, `Write`, `Read Write`), `Lock` (`Shared`, `Lock Read`, `Lock Write`, `Lock Read Write`), file modes, omitted `For`, and `Len =`. |
 
 ## Obtaining fixtures
 
