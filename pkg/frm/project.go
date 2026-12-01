@@ -43,6 +43,30 @@ func ParseVBProject(f *ne.File) (*ProjectInfo, error) {
 		return nil, fmt.Errorf("reading project structure: %w", err)
 	}
 
+	info, err := parseVBProjectData(data, func(resID uint16) []string {
+		return readNameTable(f, resID)
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// Also check if odd RCData resources have offset 0 (confirming VBGuard)
+	if !info.VBGuard && len(info.Forms) > 0 {
+		for _, form := range info.Forms {
+			oddID := form.ResourceID + 1
+			if res, err := f.FindResource(ne.ResTypeRCData, oddID); err == nil {
+				if res.Offset == 0 {
+					info.VBGuard = true
+					break
+				}
+			}
+		}
+	}
+
+	return info, nil
+}
+
+func parseVBProjectData(data []byte, readNames func(resID uint16) []string) (*ProjectInfo, error) {
 	if len(data) < 19 {
 		return nil, fmt.Errorf("project structure too small (%d bytes)", len(data))
 	}
@@ -93,12 +117,12 @@ func ParseVBProject(f *ne.File) (*ProjectInfo, error) {
 				extraLen := int(data[pos])
 				pos++
 				if pos+extraLen <= len(data) {
-					nameStr = strings.TrimRight(win1252.Decode(data[pos:pos+extraLen]), "\x00")
+					nameStr = strings.TrimRight(win1252.Decode(data[pos:pos+extraLen]), "\x00\r\n")
 					pos += extraLen
 				}
 			}
 		} else if nameLen > 0 && pos+nameLen <= len(data) {
-			nameStr = strings.TrimRight(win1252.Decode(data[pos:pos+nameLen]), "\x00")
+			nameStr = strings.TrimRight(win1252.Decode(data[pos:pos+nameLen]), "\x00\r\n")
 			pos += nameLen
 		}
 
@@ -123,15 +147,15 @@ func ParseVBProject(f *ne.File) (*ProjectInfo, error) {
 			var formName string
 			actualResID := resIDAssoc & 0x7FFF
 
-			if nameStr == "" {
-				vbGuardDetected = true
-				fileName = fmt.Sprintf("FRM%d.FRM", formCounter)
-				formName = fmt.Sprintf("frm%d", formCounter)
-			} else {
+			hasValidName := looksLikeRealFRMFilename(nameStr)
+			if hasValidName {
 				fileName = nameStr
 				base := strings.TrimSuffix(nameStr, ".FRM")
 				base = strings.TrimSuffix(base, ".frm")
 				formName = strings.ToLower(base)
+			} else {
+				fileName = fmt.Sprintf("FRM%d.FRM", formCounter)
+				formName = fmt.Sprintf("frm%d", formCounter)
 			}
 
 			ref := FormRef{
@@ -144,7 +168,7 @@ func ParseVBProject(f *ne.File) (*ProjectInfo, error) {
 			}
 			// Unprotected executables keep the form and control names in the
 			// RT_RCDATA resource following the form stream.
-			if names := readNameTable(f, actualResID+1); len(names) > 0 && names[0] != "" {
+			if names := readNames(actualResID + 1); len(names) > 0 && names[0] != "" {
 				ref.FormName = names[0]
 				ref.ControlNames = make(map[int]string)
 				for id, name := range names[1:] {
@@ -152,6 +176,11 @@ func ParseVBProject(f *ne.File) (*ProjectInfo, error) {
 						ref.ControlNames[id+1] = name
 					}
 				}
+				if !hasValidName {
+					ref.FileName = names[0] + ".FRM"
+				}
+			} else if nameStr == "" {
+				vbGuardDetected = true
 			}
 			forms = append(forms, ref)
 			formCounter++
@@ -160,19 +189,6 @@ func ParseVBProject(f *ne.File) (*ProjectInfo, error) {
 		default:
 			// Unknown record type, stop scanning
 			break
-		}
-	}
-
-	// Also check if odd RCData resources have offset 0 (confirming VBGuard)
-	if !vbGuardDetected && len(forms) > 0 {
-		for _, form := range forms {
-			oddID := form.ResourceID + 1
-			if res, err := f.FindResource(ne.ResTypeRCData, oddID); err == nil {
-				if res.Offset == 0 {
-					vbGuardDetected = true
-					break
-				}
-			}
 		}
 	}
 
@@ -208,4 +224,18 @@ func readNameTable(f *ne.File, resID uint16) []string {
 		pos += n
 	}
 	return names
+}
+
+// looksLikeRealFRMFilename reports whether name is a plausible .FRM filename
+// (at least "X.FRM" with no control characters).
+func looksLikeRealFRMFilename(name string) bool {
+	if len(name) < 5 || !strings.HasSuffix(strings.ToLower(name), ".frm") {
+		return false
+	}
+	for _, r := range name {
+		if r < 0x20 {
+			return false
+		}
+	}
+	return true
 }

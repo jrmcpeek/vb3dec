@@ -460,6 +460,7 @@ type procDisasmState struct {
 	inputVars        []string                 // Variables of an in-flight "Input #"
 	printing         bool                     // A Print statement is in flight
 	printFile        bool                     // The in-flight Print statement is "Print #"
+	printIsWrite     bool                     // The in-flight "Print #"-shaped statement is actually "Write #"
 	printDepth       int                      // Stack depth of the Print target; its items are above it
 	printItems       string                   // Items and separators of the in-flight Print statement
 	caseIndentStack  []bool                   // Tracks indentation inside Case blocks for nested Select Case
@@ -1214,6 +1215,7 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 		s.joinLine = false
 		s.inputFile, s.inputVars = "", nil
 		s.printing = false
+		s.printIsWrite = false
 		if !s.flushStatement() && s.ifCond != "" {
 			s.emitLine(fmt.Sprintf("If %s Then", s.ifCond))
 			s.indent++
@@ -1237,6 +1239,7 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 		s.flushPendingCase()
 		s.flushStatement()
 		s.printing = false
+		s.printIsWrite = false
 		s.joinLine = len(s.lines) > 0
 
 	case kw == "pop.var=":
@@ -2222,6 +2225,26 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 		// Time$, Now, CurDir$, Dir$, Command$, Nothing, ...
 		s.push(kw)
 
+	case kw == "SendKeys":
+		// SendKeys string[, wait]
+		argCount := len(s.stack)
+		if argCount > 2 {
+			argCount = 2
+		}
+		var args []string
+		for i := 0; i < argCount; i++ {
+			args = append([]string{s.pop()}, args...)
+		}
+		line := "SendKeys"
+		if formatted := formatArgList(args); formatted != "" {
+			line += " " + formatted
+		}
+		s.emitStatement(line)
+
+	case !s.printing && kw == "Write ":
+		// "Write #" uses the same Print token stream, preceded by this marker.
+		s.printIsWrite = true
+
 	default:
 		if kw != "" && kw != "?" {
 			s.push(kw)
@@ -2251,6 +2274,7 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 func (s *procDisasmState) startPrint(file bool) {
 	s.printing = true
 	s.printFile = file
+	// Preserve printIsWrite if set by a preceding "Write " token.
 	s.printDepth = len(s.stack)
 	s.printItems = ""
 }
@@ -2259,14 +2283,19 @@ func (s *procDisasmState) startPrint(file bool) {
 func (s *procDisasmState) endPrint() {
 	items := strings.TrimSpace(s.printItems)
 	target := s.pop()
-	stmt := qualifyMember(target, "Print")
+	label := "Print"
+	if s.printIsWrite {
+		label = "Write"
+	}
+	stmt := qualifyMember(target, label)
 	if s.printFile {
-		stmt = "Print " + target + ","
+		stmt = label + " " + target + ","
 	}
 	if items != "" {
 		stmt += " " + items
 	}
 	s.printing = false
+	s.printIsWrite = false
 	s.emitStatement(stmt)
 }
 
@@ -2282,6 +2311,7 @@ func (s *procDisasmState) graphicsArgs() []string {
 		args[i] = s.pop()
 	}
 	s.printing = false
+	s.printIsWrite = false
 	return args
 }
 
@@ -2363,17 +2393,18 @@ const wholeArray = 0x8000
 // simpleStatements are the statements whose arguments are a fixed number
 // of expressions, listed after the keyword and separated by commas.
 var simpleStatements = map[string]bool{
-	"ChDir":    true,
-	"ChDrive":  true,
-	"Erase":    true,
-	"Error":    true,
-	"FileCopy": true,
-	"Kill ":    true,
-	"MkDir":    true,
-	"Reset":    true,
-	"RmDir":    true,
-	"Seek":     true,
-	"SetAttr":  true,
+	"AppActivate": true,
+	"ChDir":       true,
+	"ChDrive":     true,
+	"Erase":       true,
+	"Error":       true,
+	"FileCopy":    true,
+	"Kill ":       true,
+	"MkDir":       true,
+	"Reset":       true,
+	"RmDir":       true,
+	"Seek":        true,
+	"SetAttr":     true,
 }
 
 // UnhandledMarker starts the comment that marks code the decompiler could
