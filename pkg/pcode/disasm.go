@@ -1215,6 +1215,7 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 		s.joinLine = false
 		s.inputFile, s.inputVars = "", nil
 		s.printing = false
+		s.printIsWrite = false
 		if !s.flushStatement() && s.ifCond != "" {
 			s.emitLine(fmt.Sprintf("If %s Then", s.ifCond))
 			s.indent++
@@ -1238,6 +1239,7 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 		s.flushPendingCase()
 		s.flushStatement()
 		s.printing = false
+		s.printIsWrite = false
 		s.joinLine = len(s.lines) > 0
 
 	case kw == "pop.var=":
@@ -2223,15 +2225,8 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 		// Time$, Now, CurDir$, Dir$, Command$, Nothing, ...
 		s.push(kw)
 
-	case kw == "Me":
-		// The "Me" keyword token: push it as an ordinary identifier, the
-		// same as the default case below would, but without the unhandled
-		// warning — this is a fully understood token, not a gap.
-		s.push(kw)
-
-	case kw == "AppActivate" || kw == "SendKeys":
-		// Both are void statements taking 1-2 arguments (title/keys, and an
-		// optional wait flag), already on the stack in order.
+	case kw == "SendKeys":
+		// SendKeys string[, wait]
 		argCount := len(s.stack)
 		if argCount > 2 {
 			argCount = 2
@@ -2240,23 +2235,14 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 		for i := 0; i < argCount; i++ {
 			args = append([]string{s.pop()}, args...)
 		}
-		line := kw
+		line := "SendKeys"
 		if formatted := formatArgList(args); formatted != "" {
 			line += " " + formatted
 		}
 		s.emitStatement(line)
 
 	case !s.printing && kw == "Write ":
-		// VB3's "Write #file, ..." statement compiles to exactly the same
-		// token stream as "Print #file, ...", led by this token instead of
-		// "v0"/"eom" deciding the statement is a Print. It carries no value
-		// of its own (traced: it is the very first token, before "#file"
-		// and "eom" even run) — it was previously falling to default,
-		// which wrongly pushed it as a value. That value then sat beneath
-		// the Print machinery's own stack items (since printDepth captured
-		// it as part of "below the target"), survived endPrint, and
-		// resurfaced afterward as a stray, argument-less "Write" statement
-		// line, while the real statement was mislabeled "Print" throughout.
+		// "Write #" uses the same Print token stream, preceded by this marker.
 		s.printIsWrite = true
 
 	default:
@@ -2288,10 +2274,7 @@ func (s *procDisasmState) decodeInstruction(info *OpcodeInfo, altToken uint16, p
 func (s *procDisasmState) startPrint(file bool) {
 	s.printing = true
 	s.printFile = file
-	// printIsWrite is NOT reset here: a leading "Write " token (see its case
-	// in decodeInstruction) sets it just before this runs, for the "eom"
-	// token that starts the Print-shaped sequence a real Write statement
-	// also uses. endPrint always clears it again once consumed.
+	// Preserve printIsWrite if set by a preceding "Write " token.
 	s.printDepth = len(s.stack)
 	s.printItems = ""
 }
@@ -2328,6 +2311,7 @@ func (s *procDisasmState) graphicsArgs() []string {
 		args[i] = s.pop()
 	}
 	s.printing = false
+	s.printIsWrite = false
 	return args
 }
 
@@ -2409,17 +2393,18 @@ const wholeArray = 0x8000
 // simpleStatements are the statements whose arguments are a fixed number
 // of expressions, listed after the keyword and separated by commas.
 var simpleStatements = map[string]bool{
-	"ChDir":    true,
-	"ChDrive":  true,
-	"Erase":    true,
-	"Error":    true,
-	"FileCopy": true,
-	"Kill ":    true,
-	"MkDir":    true,
-	"Reset":    true,
-	"RmDir":    true,
-	"Seek":     true,
-	"SetAttr":  true,
+	"AppActivate": true,
+	"ChDir":       true,
+	"ChDrive":     true,
+	"Erase":       true,
+	"Error":       true,
+	"FileCopy":    true,
+	"Kill ":       true,
+	"MkDir":       true,
+	"Reset":       true,
+	"RmDir":       true,
+	"Seek":        true,
+	"SetAttr":     true,
 }
 
 // UnhandledMarker starts the comment that marks code the decompiler could
