@@ -127,6 +127,7 @@ Custom control (`.VBX`) files are looked up in the executable's directory; witho
 | `-names <dir>` | | Directory of control name files (`frm1.FRM.txt`, ...). Line *n* names control *n*; the first line is the form. |
 | `-raw` | `false` | Also write the raw form streams (`.raw.bin`) for debugging. |
 | `-encoding <name>` | `windows-1252` | Encoding of the `.FRM`, `.bas`, and `.MAK` files: `windows-1252`, which the VB3 IDE reads, or `utf-8`, for viewing with modern tools only. |
+| `-export-ranges <file>` | | Export verified byte-offset intervals (`code`, `resource`, `static_data`) for one or more executables to a JSONL file instead of decompiling. |
 
 ### Output
 
